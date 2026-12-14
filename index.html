@@ -186,12 +186,12 @@ body.focus-mode #timer .focus-exit{display:inline-flex}
 </section>
 
 <section class="page" id="timer">
- <div class="pagehead"><div><div class="eyebrow">FOCUS SESSION</div><h2>Study timer</h2></div></div>
+ <div class="pagehead"><div><div class="eyebrow">FOCUS SESSION</div><h2>Study timer</h2></div><button class="btn small" id="enterFocusMode" type="button">Focus mode</button></div>
  <div class="card timerbox">
   <div class="field" style="max-width:330px;margin:auto;text-align:left"><label>SUBJECT</label><select id="timerSubject"></select></div>
   <div class="timer-display" id="timerDisplay">00:00:00</div><div class="timer-status" id="timerStatus">Ready when you are.</div>
   <div class="formgrid" style="max-width:500px;margin:22px auto 0;text-align:left"><div class="field"><label>Topic / chapter (optional)</label><input id="timerTopic" placeholder="e.g. Poetry — imagery" inputmode="text" autocapitalize="sentences" spellcheck="true"></div><div class="field"><label>Notes (optional)</label><input id="timerNotes" placeholder="What did you work on?" inputmode="text" autocapitalize="sentences" spellcheck="true"></div></div>
-  <div class="timer-controls"><button type="button" class="btn primary" id="startTimer">Start</button><button type="button" class="btn" id="pauseTimer" disabled>Pause</button><button class="btn" id="finishTimer" disabled>Finish & save</button></div>
+  <div class="timer-controls"><button type="button" class="btn primary" id="startTimer">Start</button><button type="button" class="btn" id="pauseTimer" disabled>Pause</button><button type="button" class="btn" id="finishTimer" disabled>Finish &amp; save</button><button type="button" class="btn" id="exitFocusMode" style="display:none">Exit focus mode</button></div>
   <div class="small-note">Your active timer is saved on this device and can be restored if you refresh or reopen the app.</div>
  </div>
 </section>
