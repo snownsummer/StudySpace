@@ -114,7 +114,6 @@ body.focus-mode #timer .timerbox{width:min(760px,100%);margin:auto;padding:clamp
 body.focus-mode #timer .timer-display{font-size:clamp(56px,13vw,104px)}
 body.focus-mode #timer .focus-exit{display:inline-flex}
 .focus-exit{display:none;margin:18px auto 0}
-.streak-card{display:flex;align-items:center;gap:14px}.streak-icon{width:48px;height:48px;flex:0 0 48px;border-radius:15px;display:grid;place-items:center;background:var(--soft);font-size:25px;filter:grayscale(1);opacity:.65}.streak-card.earned .streak-icon{filter:none;opacity:1;background:var(--soft)}.streak-copy{flex:1;min-width:0}.streak-copy h3{margin:0 0 4px}.streak-copy .muted{font-size:12px}.streak-track{height:6px;background:var(--soft);border-radius:99px;overflow:hidden;margin-top:10px}.streak-track span{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .25s ease}
 .week-reflection{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .week-reflection-item{min-width:0}.week-reflection-label{font-size:10px;color:var(--muted);font-weight:650}.week-reflection-value{font-size:14px;font-weight:750;margin-top:4px;overflow-wrap:anywhere}
 @media(max-width:560px){.week-reflection{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -176,7 +175,6 @@ body.focus-mode #timer .focus-exit{display:inline-flex}
   <div class="card"><div class="goal-top"><div><h3 style="margin:0 0 4px">Daily Goal</h3><div class="muted" style="font-size:12px" id="goalCaption">0h 00m of 4h 00m</div></div><div class="goal-big" id="goalPercent">0%</div></div><div class="track"><div class="fill" id="goalFill"></div></div><div class="muted" style="font-size:12px" id="goalRemaining">4h 00m remaining</div></div>
  </div>
  <div class="card" style="margin-top:16px"><h3>Today's subjects</h3><div id="todaySubjects" class="empty">No study time recorded yet. Start a timer or add a session.</div></div>
- <div class="card streak-card" id="studyStreakCard" style="margin-top:16px" aria-live="polite"><div class="streak-icon" id="studyStreakIcon" aria-hidden="true">🏅</div><div class="streak-copy"><h3 id="studyStreakTitle">7-day study streak</h3><div class="muted" id="studyStreakText">Complete your daily goals to earn this badge.</div><div class="streak-track"><span id="studyStreakFill"></span></div></div></div>
 </section>
 
 <section class="page" id="calendar">
@@ -193,7 +191,7 @@ body.focus-mode #timer .focus-exit{display:inline-flex}
   <div class="field" style="max-width:330px;margin:auto;text-align:left"><label>SUBJECT</label><select id="timerSubject"></select></div>
   <div class="timer-display" id="timerDisplay">00:00:00</div><div class="timer-status" id="timerStatus">Ready when you are.</div>
   <div class="formgrid" style="max-width:500px;margin:22px auto 0;text-align:left"><div class="field"><label>Topic / chapter (optional)</label><input id="timerTopic" placeholder="e.g. Poetry — imagery" inputmode="text" autocapitalize="sentences" spellcheck="true"></div><div class="field"><label>Notes (optional)</label><input id="timerNotes" placeholder="What did you work on?" inputmode="text" autocapitalize="sentences" spellcheck="true"></div></div>
-  <div class="timer-controls"><button class="btn primary" id="startTimer">Start</button><button class="btn" id="pauseTimer" disabled>Pause</button><button class="btn" id="finishTimer" disabled>Finish & save</button></div>
+  <div class="timer-controls"><button type="button" class="btn primary" id="startTimer">Start</button><button type="button" class="btn" id="pauseTimer" disabled>Pause</button><button class="btn" id="finishTimer" disabled>Finish & save</button></div>
   <div class="small-note">Your active timer is saved on this device and can be restored if you refresh or reopen the app.</div>
  </div>
 </section>
@@ -342,28 +340,6 @@ function closeGoalProgress(){$('goalProgressModal').classList.remove('show')}
 $('closeGoalProgress').onclick=$('cancelGoalProgress').onclick=closeGoalProgress;$('goalProgressForm').onsubmit=e=>{e.preventDefault();const amount=Number($('progressAmount').value),date=$('progressDate').value,g=data.goals.find(x=>x.id===$('progressGoalId').value);if(!Number.isFinite(amount)||amount<=0||!date||!g){showToast('Enter a valid amount and date.');return;}const before=goalProgress(g,date);data.goalLogs.push({id:crypto.randomUUID(),goalId:g.id,amount,date,note:$('progressNote').value.trim()});const after=before+amount;closeGoalProgress();save();showToast('Progress saved.');if(before<g.target&&after>=g.target)celebrateGoals([{title:'Goal completed!',message:`You reached your ${g.period} ${g.name} goal. Well done!`}]);};
 
 function fillSelects(){const opts=data.subjects.map(s=>`<option value="${s.id}">${escapeHTML(s.name)}</option>`).join('');$('timerSubject').innerHTML=opts;$('entrySubject').innerHTML=opts}
-function updateStudyStreakBadge(){
- const today=todayISO();
- let streak=0,earned=!!data.studyStreakBadgeEarned;
- // Count backwards from the present. Older missed days before the current
- // streak must not prevent a new seven-day streak from being recognised.
- // An incomplete current day is still in progress, so it does not break it.
- const cursor=new Date(today+'T12:00:00');
- for(let i=0;i<3660&&streak<7;i++){
-  const iso=toISO(cursor);
-  const unavailable=!!(data.dayStatuses&&data.dayStatuses[iso]);
-  if(!unavailable){
-   const completed=total(dateEntries(iso))>=studyGoalForDate(iso);
-   if(completed)streak++;
-   else if(iso!==today)break;
-  }
-  cursor.setDate(cursor.getDate()-1);
- }
- if(streak>=7)earned=true;
- if(earned&&!data.studyStreakBadgeEarned){data.studyStreakBadgeEarned=true;localStorage.setItem('studyspace-data',JSON.stringify(data));}
- const card=$('studyStreakCard');
- if(card){card.classList.toggle('earned',earned);$('studyStreakTitle').textContent=earned?'7-day study streak unlocked!':'7-day study streak';$('studyStreakText').textContent=earned?'You earned your study streak badge. Keep it going!':`${Math.min(7,streak)} of 7 successful study days · unavailable days pause your streak.`;$('studyStreakFill').style.width=(Math.min(7,streak)/7*100)+'%';$('studyStreakIcon').textContent=earned?'🏅':'🔒';}
-}
 function renderHome(){
  const entries=dateEntries(todayISO()),mins=total(entries),goal=studyGoalForDate(todayISO()),extra=Math.max(0,mins-goal);
  $('todayLabel').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}).toUpperCase();
@@ -372,7 +348,6 @@ function renderHome(){
  const grouped={};entries.forEach(e=>grouped[e.subject]=(grouped[e.subject]||0)+e.minutes);
  $('todaySubjects').innerHTML=Object.keys(grouped).length?data.subjects.filter(s=>grouped[s.id]).map(s=>`<div class="subject-row"><span class="dot" style="background:${s.color}"></span><div class="subject-info"><div style="display:flex;justify-content:space-between;gap:8px"><span class="subject-name">${escapeHTML(s.name)}</span><span class="subject-time">${fmt(grouped[s.id])}</span></div><div class="bar"><span style="width:${mins?grouped[s.id]/mins*100:0}%;background:${s.color}"></span></div></div></div>`).join(''):'<div class="empty">No study time recorded yet. Start a timer or add a session.</div>';
 
- updateStudyStreakBadge();
 }
 function renderCalendar(){
  const y=viewDate.getFullYear(),m=viewDate.getMonth();$('monthTitle').textContent=viewDate.toLocaleDateString(undefined,{month:'long',year:'numeric'});
@@ -396,7 +371,7 @@ function renderDayDetails(){
  $('daySessions').innerHTML='';
  document.querySelectorAll('.edit-entry').forEach(b=>b.onclick=()=>openEntry(b.dataset.id));
 }
-function openEntry(id=null,date=selectedDate||todayISO()){fillSelects();const e=data.entries.find(x=>x.id===id);$('entryTitle').textContent=e?'Edit study session':'Add study time';$('entryId').value=e?.id||'';$('entrySubject').value=e?.subject||data.subjects[0]?.id||'';$('entryDate').value=e?.date||date;$('entryHours').value=e?Math.floor(e.minutes/60):0;$('entryMinutes').value=e?e.minutes%60:0;$('entryStartTime').value=e?.startTime||'';$('entryEndTime').value=e?.endTime||'';$('useManualDuration').checked=!!e&&!e.startTime;toggleManualDuration();syncWheelFromField('entryStart');syncWheelFromField('entryEnd');updateEntryDuration();$('entryTopic').value=e?.topic||'';$('entryNotes').value=e?.notes||'';$('deleteEntry').style.display=e?'block':'none';$('entryModal').classList.add('show')}
+function openEntry(id=null,date=selectedDate||todayISO()){const e=data.entries.find(x=>x.id===id);$('entryTitle').textContent=e?'Edit study session':'Add study time';$('entryId').value=e?.id||'';$('entrySubject').value=e?.subject||data.subjects[0]?.id||'';$('entryDate').value=e?.date||date;$('entryHours').value=e?Math.floor(e.minutes/60):0;$('entryMinutes').value=e?e.minutes%60:0;$('entryStartTime').value=e?.startTime||'';$('entryEndTime').value=e?.endTime||'';$('useManualDuration').checked=!!e&&!e.startTime;toggleManualDuration();syncWheelFromField('entryStart');syncWheelFromField('entryEnd');updateEntryDuration();$('entryTopic').value=e?.topic||'';$('entryNotes').value=e?.notes||'';$('deleteEntry').style.display=e?'block':'none';$('entryModal').classList.add('show')}
 function toggleManualDuration(){const manual=$('useManualDuration').checked;document.querySelectorAll('.duration-field').forEach(x=>x.style.display=manual?'block':'none');$('entryStartTime').disabled=manual;$('entryEndTime').disabled=manual;['entryStartHour','entryStartMinute','entryEndHour','entryEndMinute'].forEach(id=>$(id).disabled=manual);$('entryDurationPreview').style.display=manual?'none':'block'}
 function calculatedEntryMinutes(){const a=$('entryStartTime').value.trim(),b=$('entryEndTime').value.trim(),valid=/^(?:[01]\d|2[0-3]):[0-5]\d$/;if(!valid.test(a)||!valid.test(b)||a===b)return 0;const [ah,am]=a.split(':').map(Number),[bh,bm]=b.split(':').map(Number);let diff=(bh*60+bm)-(ah*60+am);if(diff<0)diff+=1440;return diff}
 function updateEntryDuration(){const a=$('entryStartTime').value.trim(),b=$('entryEndTime').value.trim(),valid=/^(?:[01]\d|2[0-3]):[0-5]\d$/;if(!valid.test(a)||!valid.test(b)){$('entryDurationPreview').textContent='Enter both times in 24-hour HH:MM format.';return}const n=calculatedEntryMinutes();$('entryDurationPreview').textContent=n?`Duration: ${fmt(n)}${b<a?' (ends the next day)':''}`:'Duration: 0 minutes — enter different start and end times.'}
@@ -510,7 +485,8 @@ function resetTimer(){clearInterval(timer.interval);timer={running:false,paused:
 function restoreTimer(){try{const saved=JSON.parse(localStorage.getItem('studyspace-active-timer')||'null');if(!saved)return;timer={running:!!saved.running,paused:!!saved.paused,start:Number(saved.start)||0,elapsed:Math.max(0,Number(saved.elapsed)||0),interval:null,subjectId:saved.subjectId||'',topic:saved.topic||'',notes:saved.notes||''};if(timer.running&&timer.start){/* elapsed time continues from the saved start timestamp */}else if(timer.running){timer.running=false;timer.paused=true}if(timer.subjectId&&data.subjects.some(x=>x.id===timer.subjectId))$('timerSubject').value=timer.subjectId;$('timerTopic').value=timer.topic;$('timerNotes').value=timer.notes;updateTimerControls();tick();if(timer.running)timer.interval=setInterval(tick,500)}catch(e){localStorage.removeItem('studyspace-active-timer')}}
 function setFocusMode(enabled){document.body.classList.toggle('focus-mode',!!enabled);$('enterFocusMode').style.display=enabled?'none':'inline-flex';$('exitFocusMode').style.display=enabled?'inline-flex':'none'}
 $('enterFocusMode').onclick=()=>setFocusMode(true);$('exitFocusMode').onclick=()=>setFocusMode(false);
-$('startTimer').onclick=()=>{if(!data.subjects.length){showToast('Add a subject first.');return}if(timer.running)return;if(!$('timerSubject').value){showToast('Choose a subject first.');return}timer.running=true;timer.paused=false;timer.start=Date.now();timer.subjectId=$('timerSubject').value;timer.topic=$('timerTopic').value;timer.notes=$('timerNotes').value;updateTimerControls();timer.interval=setInterval(tick,500);tick()};
+$('startTimer').type='button';
+$('startTimer').addEventListener('click',e=>{e.preventDefault();if(timer.running)return;try{const subjectSelect=$('timerSubject');const subjectId=subjectSelect.value||(subjectSelect.options[0]?.value||'');if(!data.subjects.length||!subjectId){showToast('Choose or add a subject before starting.');return}timer.running=true;timer.paused=false;timer.start=Date.now();timer.subjectId=subjectId;subjectSelect.value=subjectId;timer.topic=$('timerTopic').value;timer.notes=$('timerNotes').value;updateTimerControls();tick();clearInterval(timer.interval);timer.interval=setInterval(tick,500);persistTimer()}catch(err){timer.running=false;clearInterval(timer.interval);updateTimerControls();showToast('The timer could not start. Please try again.');console.error('StudySpace timer start error:',err)}});
 $('pauseTimer').onclick=()=>{if(!timer.running)return;timer.elapsed=timerSeconds();timer.running=false;timer.paused=true;clearInterval(timer.interval);persistTimer();updateTimerControls();tick()};
 $('finishTimer').onclick=()=>{const sec=timerSeconds(),mins=Math.floor(sec/60);clearInterval(timer.interval);if(mins>0){const before=total(dateEntries(todayISO())),target=studyGoalForDate(todayISO());data.entries.push({id:crypto.randomUUID(),subject:timer.subjectId||$('timerSubject').value,date:todayISO(),minutes:mins,topic:$('timerTopic').value.trim(),notes:$('timerNotes').value.trim()});const after=before+mins,milestones=studyMilestoneMessages(before,after,target);save();if(milestones.length)celebrateGoals(milestones);else showToast('Timer session saved.')}else showToast('Session was shorter than one minute, so it was not saved.');resetTimer()};
 $('timerSubject').onchange=()=>{if(timer.running||timer.paused){timer.subjectId=$('timerSubject').value;persistTimer()}};$('timerTopic').oninput=$('timerNotes').oninput=()=>{if(timer.running||timer.paused){timer.topic=$('timerTopic').value;timer.notes=$('timerNotes').value;persistTimer()}};
